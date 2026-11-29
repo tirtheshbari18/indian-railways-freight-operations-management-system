@@ -1,0 +1,54 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_NAME: str = "Freight Operations Management System (Demo Prototype)"
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+
+    DATABASE_URL: str = "sqlite:///./foms_demo.db"
+
+    SECRET_KEY: str = "dev-only-insecure-secret-change-in-production-64chars-minimum"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+
+    UPLOAD_DIR: str = "./uploads"
+    MAX_UPLOAD_MB: int = 5
+    AUTO_SEED_DEMO_DATA: bool = True
+    INTEGRATION_MODE: str = "mock_demo"
+
+    @field_validator("MAX_UPLOAD_MB")
+    @classmethod
+    def validate_upload_mb(cls, value: int) -> int:
+        if value < 1 or value > 50:
+            raise ValueError("MAX_UPLOAD_MB must be between 1 and 50")
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def upload_path(self) -> Path:
+        path = Path(self.UPLOAD_DIR)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

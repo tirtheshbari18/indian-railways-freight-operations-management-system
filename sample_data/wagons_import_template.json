@@ -1,0 +1,22 @@
+[
+  {
+    "wagon_number": "DEMO-BOXN-7701",
+    "wagon_type": "BOXN",
+    "tare_tonnes": 22.4,
+    "carrying_capacity_tonnes": 61.6,
+    "status": "AVAILABLE",
+    "current_terminal_code": "BSP-SDG",
+    "fitness_valid_until": "2027-06-30",
+    "remarks": "Sample JSON import wagon 1 (Demo)"
+  },
+  {
+    "wagon_number": "DEMO-BCNA-7702",
+    "wagon_type": "BCNA",
+    "tare_tonnes": 23.6,
+    "carrying_capacity_tonnes": 59.0,
+    "status": "AVAILABLE",
+    "current_terminal_code": "NGP-GS",
+    "fitness_valid_until": "2027-08-15",
+    "remarks": "Sample JSON import wagon 2 (Demo)"
+  }
+]

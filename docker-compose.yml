@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: foms-postgres
+    environment:
+      POSTGRES_USER: foms_user
+      POSTGRES_PASSWORD: foms_change_me
+      POSTGRES_DB: foms_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - foms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foms_user -d foms_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: foms-backend
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://foms_user:foms_change_me@postgres:5432/foms_db
+      SECRET_KEY: change-this-dev-secret-key-for-docker-compose-only
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173
+      UPLOAD_DIR: /app/uploads
+      AUTO_SEED_DEMO_DATA: "true"
+      INTEGRATION_MODE: mock_demo
+    ports:
+      - "8000:8000"
+    volumes:
+      - foms_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: foms-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  foms_pgdata:
+  foms_uploads:

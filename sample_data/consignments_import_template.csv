@@ -1,0 +1,3 @@
+rr_number,consignor_code,consignee_code,origin_terminal_code,destination_terminal_code,commodity_code,wagon_count_requested,weight_tonnes,distance_km,priority,remarks
+RR-DEMO-99001,PTY-DEMO-01,PTY-DEMO-02,BSP-SDG,DDU-GS,COAL-THM,42,2560,685,ESSENTIAL,Sample CSV thermal coal rake booking (Demo)
+RR-DEMO-99002,PTY-DEMO-03,PTY-DEMO-04,NGP-GS,TKD-ICD,CEM-BAG,40,2320,1095,STANDARD,Sample CSV bagged cement movement (Demo)
