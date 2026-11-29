@@ -1,11 +1,15 @@
 import os
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_IS_VERCEL = "VERCEL" in os.environ
+_IS_VERCEL = "VERCEL" in os.environ or "VERCEL_ENV" in os.environ
+_IS_READONLY_CWD = not os.access(os.getcwd(), os.W_OK)
+_USE_TMP = _IS_VERCEL or _IS_READONLY_CWD
+_TMP_DIR = Path(tempfile.gettempdir())
 
 
 class Settings(BaseSettings):
@@ -22,7 +26,9 @@ class Settings(BaseSettings):
     DEBUG: bool = not _IS_VERCEL
 
     DATABASE_URL: str = (
-        "sqlite:////tmp/foms_demo.db" if _IS_VERCEL else "sqlite:///./foms_demo.db"
+        f"sqlite:///{(_TMP_DIR / 'foms_demo.db').as_posix()}"
+        if _USE_TMP
+        else "sqlite:///./foms_demo.db"
     )
 
     SECRET_KEY: str = "dev-only-insecure-secret-change-in-production-64chars-minimum"
@@ -31,7 +37,9 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
 
-    UPLOAD_DIR: str = "/tmp/foms_uploads" if _IS_VERCEL else "./uploads"
+    UPLOAD_DIR: str = (
+        (_TMP_DIR / "foms_uploads").as_posix() if _USE_TMP else "./uploads"
+    )
     MAX_UPLOAD_MB: int = 5
     AUTO_SEED_DEMO_DATA: bool = True
     INTEGRATION_MODE: str = "mock_demo"

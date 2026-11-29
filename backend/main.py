@@ -1,5 +1,3 @@
-from app.main import app, ensure_db_ready
-
-ensure_db_ready()
+from app.main import app
 
 __all__ = ["app"]

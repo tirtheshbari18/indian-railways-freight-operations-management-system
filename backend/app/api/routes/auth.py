@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -16,7 +17,15 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     settings = get_settings()
-    user = db.query(User).filter(User.username == payload.username.strip()).first()
+    identifier = payload.username.strip().lower()
+    user = (
+        db.query(User)
+        .filter(
+            (func.lower(User.username) == identifier)
+            | (func.lower(User.email) == identifier)
+        )
+        .first()
+    )
     if not user or not verify_password(payload.password, user.hashed_password):
         record_audit_log(
             db,

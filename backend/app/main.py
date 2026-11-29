@@ -1,8 +1,9 @@
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 import app.models as _models  # noqa: F401
 from app.api.router import api_router
@@ -29,6 +30,9 @@ def ensure_db_ready() -> None:
             db = SessionLocal()
             try:
                 seed_demo_data(db)
+            except Exception:
+                db.rollback()
+                raise
             finally:
                 db.close()
         _initialized = True
@@ -55,10 +59,29 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def init_db_middleware(request: Request, call_next):
+        try:
+            ensure_db_ready()
+        except Exception as exc:
+            return JSONResponse(
+                status_code=500,
+                content={"detail": f"Database initialization error: {exc}"},
+            )
+        return await call_next(request)
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Internal server error: {exc}"},
+        )
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict[str, str | bool]:

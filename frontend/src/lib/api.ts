@@ -25,22 +25,31 @@ export function setStoredToken(token: string | null): void {
 }
 
 async function parseErrorDetail(res: Response): Promise<string> {
+  let rawText = "";
   try {
-    const body = await res.json();
-    if (typeof body?.detail === "string") {
-      return body.detail;
+    rawText = await res.text();
+    if (rawText) {
+      const body = JSON.parse(rawText);
+      if (typeof body?.detail === "string") {
+        return body.detail;
+      }
+      if (Array.isArray(body?.detail)) {
+        return body.detail
+          .map((d: { loc?: string[]; msg?: string }) =>
+            `${(d.loc || []).join(".")}: ${d.msg || "Invalid value"}`
+          )
+          .join("; ");
+      }
+      if (typeof body?.message === "string") {
+        return body.message;
+      }
     }
-    if (Array.isArray(body?.detail)) {
-      return body.detail
-        .map((d: { loc?: string[]; msg?: string }) =>
-          `${(d.loc || []).join(".")}: ${d.msg || "Invalid value"}`
-        )
-        .join("; ");
-    }
-    return res.statusText || "Request failed";
   } catch {
-    return res.statusText || "Request failed";
+    // Non-JSON response body (e.g., proxy 502/504 or HTML 404/500)
   }
+  const snippet = rawText.replace(/<[^>]+>/g, " ").trim().slice(0, 160);
+  const statusLabel = `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`;
+  return snippet ? `${statusLabel}: ${snippet}` : `${statusLabel} — Request failed`;
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -53,10 +62,18 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "Unable to reach the backend API server. Start FastAPI on port 8000 (local) or check deployment routing."
+    );
+  }
 
   if (!res.ok) {
     const detail = await parseErrorDetail(res);
