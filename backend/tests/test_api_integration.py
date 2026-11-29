@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import Settings
 from tests.conftest import auth_headers
 
 
@@ -91,3 +92,50 @@ def test_bulk_imports_and_csv_pdf_reports(client: TestClient) -> None:
     pdf_report = client.get("/api/v1/reports/freight-summary.pdf", headers=headers)
     assert pdf_report.status_code == 200
     assert pdf_report.content.startswith(b"%PDF")
+
+
+def test_auth_login_failures_session_and_logout(client: TestClient) -> None:
+    # Unauthenticated protected route rejected
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.get("/api/v1/dashboard/summary").status_code == 401
+
+    # Invalid password rejected with clear 401 detail
+    bad = client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin_demo", "password": "WrongPassword123"},
+    )
+    assert bad.status_code == 401
+    assert "Invalid" in bad.json()["detail"]
+
+    # Case-insensitive username & email login both succeed
+    ok_case = client.post(
+        "/api/v1/auth/login",
+        json={"username": "ADMIN_DEMO", "password": "DemoAdmin!2026"},
+    )
+    assert ok_case.status_code == 200
+    ok_email = client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin.demo@foms-prototype.local", "password": "DemoAdmin!2026"},
+    )
+    assert ok_email.status_code == 200
+    token = ok_email.json()["access_token"]
+
+    # Session verification & logout
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["username"] == "admin_demo"
+
+    # Malformed token rejected
+    bad_tok = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid.jwt.token"})
+    assert bad_tok.status_code == 401
+
+    # Logout endpoint writes audit log
+    out = client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"})
+    assert out.status_code == 200
+
+
+def test_postgres_database_url_normalization() -> None:
+    s1 = Settings(DATABASE_URL="postgres://u:p@host:5432/db")
+    s2 = Settings(DATABASE_URL="postgresql://u:p@host:5432/db")
+    assert s1.DATABASE_URL == "postgresql+psycopg://u:p@host:5432/db"
+    assert s2.DATABASE_URL == "postgresql+psycopg://u:p@host:5432/db"

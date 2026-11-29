@@ -1,5 +1,8 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 const TOKEN_KEY = "foms_demo_token";
+const REQUEST_TIMEOUT_MS = 15000;
+
+export const SESSION_EXPIRED_EVENT = "foms:session-expired";
 
 export class ApiError extends Error {
   status: number;
@@ -24,7 +27,7 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
-async function parseErrorDetail(res: Response): Promise<string> {
+async function parseErrorDetail(res: Response, path: string): Promise<string> {
   let rawText = "";
   try {
     rawText = await res.text();
@@ -47,9 +50,21 @@ async function parseErrorDetail(res: Response): Promise<string> {
   } catch {
     // Non-JSON response body (e.g., proxy 502/504 or HTML 404/500)
   }
+
+  if (res.status === 401 && path !== "/auth/login") {
+    return "Your session has expired. Please sign in again.";
+  }
+  if (res.status === 404) {
+    return `Authentication/API endpoint not found (${API_BASE}${path}, HTTP 404).`;
+  }
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    return "Authentication service or database is temporarily unavailable (HTTP " + res.status + ").";
+  }
   const snippet = rawText.replace(/<[^>]+>/g, " ").trim().slice(0, 160);
   const statusLabel = `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`;
-  return snippet ? `${statusLabel}: ${snippet}` : `${statusLabel} — Request failed`;
+  return snippet
+    ? `Server error (${statusLabel}): ${snippet}`
+    : `Server error (${statusLabel}). Please check backend logs.`;
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -62,21 +77,35 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set("Content-Type", "application/json");
   }
 
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers,
+      signal: init.signal || controller.signal,
     });
-  } catch {
+  } catch (err) {
+    window.clearTimeout(timer);
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError(408, "Authentication request timed out. Server may be cold-starting—please retry.");
+    }
     throw new ApiError(
       0,
-      "Unable to reach the backend API server. Start FastAPI on port 8000 (local) or check deployment routing."
+      "Network connection problem: unable to reach the backend API service."
     );
+  } finally {
+    window.clearTimeout(timer);
   }
 
   if (!res.ok) {
-    const detail = await parseErrorDetail(res);
+    if (res.status === 401 && path !== "/auth/login" && path !== "/auth/me") {
+      setStoredToken(null);
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
+    const detail = await parseErrorDetail(res, path);
     throw new ApiError(res.status, detail);
   }
 
@@ -94,7 +123,7 @@ export async function apiDownload(path: string, filename: string): Promise<void>
   }
   const res = await fetch(`${API_BASE}${path}`, { headers });
   if (!res.ok) {
-    throw new ApiError(res.status, await parseErrorDetail(res));
+    throw new ApiError(res.status, await parseErrorDetail(res, path));
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);

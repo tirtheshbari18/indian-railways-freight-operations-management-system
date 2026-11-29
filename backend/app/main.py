@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 import app.models as _models  # noqa: F401
 from app.api.router import api_router
@@ -30,6 +31,9 @@ def ensure_db_ready() -> None:
             db = SessionLocal()
             try:
                 seed_demo_data(db)
+            except IntegrityError:
+                # Another concurrent serverless worker already seeded initial rows
+                db.rollback()
             except Exception:
                 db.rollback()
                 raise

@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     AUTO_SEED_DEMO_DATA: bool = True
     INTEGRATION_MODE: str = "mock_demo"
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Normalize postgres:// and postgresql:// URIs to psycopg v3 driver."""
+        url = value.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
+
     @field_validator("MAX_UPLOAD_MB")
     @classmethod
     def validate_upload_mb(cls, value: int) -> int:

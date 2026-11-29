@@ -1,52 +1,66 @@
-import { FormEvent, useEffect, useState } from "react";
-import { AlertTriangle, KeyRound, Lock, Shield } from "lucide-react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { AlertTriangle, KeyRound, Loader2, Lock, Shield } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { DemoAccountHint } from "../types";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionNotice, clearSessionNotice } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [demoAccounts, setDemoAccounts] = useState<DemoAccountHint[]>([]);
+  const [backendOfflineMsg, setBackendOfflineMsg] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<DemoAccountHint[]>("/auth/demo-accounts")
-      .then(setDemoAccounts)
-      .catch(() => setDemoAccounts([]));
+      .then((accounts) => {
+        setDemoAccounts(accounts);
+        setBackendOfflineMsg(null);
+      })
+      .catch((err) => {
+        setDemoAccounts([]);
+        setBackendOfflineMsg(
+          err instanceof ApiError ? err.detail : "Authentication service unavailable."
+        );
+      });
   }, []);
+
+  const executeLogin = async (u: string, p: string) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setError(null);
+    clearSessionNotice();
+    setSubmitting(true);
+    try {
+      await login(u, p);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.detail
+          : "Authentication service temporarily unavailable. Please try again."
+      );
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
     if (!username.trim() || !password) {
-      setError("Please enter both username and password.");
+      setError("Please enter both username/email and password.");
       return;
     }
-    setSubmitting(true);
-    try {
-      await login(username.trim(), password);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Unable to authenticate.");
-    } finally {
-      setSubmitting(false);
-    }
+    await executeLogin(username.trim(), password);
   };
 
   const quickLogin = async (acc: DemoAccountHint) => {
     setUsername(acc.username);
     setPassword(acc.demo_password);
-    setError(null);
-    setSubmitting(true);
-    try {
-      await login(acc.username, acc.demo_password);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Unable to authenticate.");
-    } finally {
-      setSubmitting(false);
-    }
+    await executeLogin(acc.username, acc.demo_password);
   };
 
   return (
@@ -75,17 +89,30 @@ export function LoginPage() {
             </span>
           </div>
 
+          {sessionNotice && (
+            <div className="mb-4 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-medium text-amber-900">
+              {sessionNotice}
+            </div>
+          )}
+
+          {backendOfflineMsg && (
+            <div className="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-800">
+              {backendOfflineMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Username
+                Username or Email
               </label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. ctrl_demo"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                placeholder="e.g. admin_demo or ctrl_demo"
+                disabled={submitting}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20 disabled:bg-slate-100"
                 required
               />
             </div>
@@ -98,7 +125,8 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                disabled={submitting}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20 disabled:bg-slate-100"
                 required
               />
             </div>
@@ -114,8 +142,17 @@ export function LoginPage() {
               disabled={submitting}
               className="w-full flex items-center justify-center gap-2 rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
             >
-              <Lock className="h-4 w-4" />
-              {submitting ? "Authenticating..." : "Sign In to Control Room"}
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Authenticating...
+                </>
+              ) : (
+                <>
+                  <Lock className="h-4 w-4" />
+                  Sign In to Control Room
+                </>
+              )}
             </button>
           </form>
         </div>
@@ -137,7 +174,7 @@ export function LoginPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => void quickLogin(acc)}
-                className="text-left rounded-xl border border-slate-700 bg-slate-800/70 hover:bg-slate-800 hover:border-sky-500 p-3.5 transition-colors"
+                className="text-left rounded-xl border border-slate-700 bg-slate-800/70 hover:bg-slate-800 hover:border-sky-500 p-3.5 transition-colors disabled:opacity-60"
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="text-xs font-bold text-sky-300">{acc.role}</span>
