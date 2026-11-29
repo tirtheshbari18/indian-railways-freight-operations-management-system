@@ -1,3 +1,4 @@
+import logging
 import threading
 from contextlib import asynccontextmanager
 
@@ -12,6 +13,8 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.seed import seed_demo_data
 from app.db.session import SessionLocal, engine
+
+logger = logging.getLogger("foms.app")
 
 _init_lock = threading.Lock()
 _initialized = False
@@ -32,7 +35,6 @@ def ensure_db_ready() -> None:
             try:
                 seed_demo_data(db)
             except IntegrityError:
-                # Another concurrent serverless worker already seeded initial rows
                 db.rollback()
             except Exception:
                 db.rollback()
@@ -44,7 +46,10 @@ def ensure_db_ready() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    ensure_db_ready()
+    try:
+        ensure_db_ready()
+    except Exception:
+        logger.exception("Startup database initialization deferred due to error.")
     yield
 
 
@@ -69,29 +74,25 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.middleware("http")
-    async def init_db_middleware(request: Request, call_next):
-        try:
-            ensure_db_ready()
-        except Exception as exc:
-            return JSONResponse(
-                status_code=500,
-                content={"detail": f"Database initialization error: {exc}"},
-            )
-        return await call_next(request)
-
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled server exception: %s", type(exc).__name__)
         return JSONResponse(
             status_code=500,
-            content={"detail": f"Internal server error: {exc}"},
+            content={"detail": "An internal server error occurred. Please retry."},
         )
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict[str, str | bool]:
-        ensure_db_ready()
+        try:
+            ensure_db_ready()
+            db_status = "ready"
+        except Exception:
+            logger.exception("Health check database initialization failed.")
+            db_status = "unavailable"
         return {
-            "status": "ok",
+            "status": "ok" if db_status == "ready" else "degraded",
+            "database": db_status,
             "environment": settings.ENVIRONMENT,
             "integration_mode": settings.INTEGRATION_MODE,
             "connected_to_fois": False,

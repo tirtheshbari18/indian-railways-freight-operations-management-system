@@ -2,11 +2,6 @@ import csv
 import io
 from datetime import UTC, datetime
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
 from app.core.security import COMMERCIAL_PRIVILEGED_ROLES, UserRole
 from app.models.consignment import Consignment
 from app.models.user import User
@@ -100,6 +95,11 @@ def generate_freight_summary_pdf(
     consignments: list[Consignment], user: User, title: str = "Freight Operations Summary Report"
 ) -> bytes:
     """Generate a PDF operational & consignment report using ReportLab."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, title=title)
     styles = getSampleStyleSheet()
