@@ -38,7 +38,7 @@ A comprehensive full-stack **Freight & Dedicated Freight Corridor Operations Man
    ```powershell
    cd backend
    python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --prefer-binary -r requirements.txt
+   .\.venv\Scripts\python.exe -m pip install --prefer-binary -r requirements-dev.txt
    .\.venv\Scripts\python.exe -m alembic upgrade head
    .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
    ```
@@ -55,11 +55,14 @@ A comprehensive full-stack **Freight & Dedicated Freight Corridor Operations Man
 docker compose up --build
 ```
 
-### Vercel Deployment (Frontend + FastAPI Serverless)
-The repository includes `vercel.json`, `api/index.py`, `.vercelignore`, and root `requirements.txt` for zero-config full-stack deployment on Vercel:
+### Vercel Multi-Service Deployment (`frontend` + `backend`)
+The repository includes root `vercel.json` (using Vercel Services mode) and `frontend/vercel.json`:
 1. Import the GitHub repository in Vercel (leave Root Directory as `./`).
-2. `vercel.json` builds `frontend/` (`cd frontend && npm install && npm run build` -> `frontend/dist`) and routes `/api/*`, `/health`, `/docs`, and `/openapi.json` to `api/index.py`, with SPA fallback to `/index.html`.
-3. By default on Vercel, `api/index.py` uses ephemeral `/tmp/foms_demo.db` with auto-seeded synthetic demo data. For persistent cloud storage across cold starts, set `DATABASE_URL` (e.g., Neon/Supabase `postgresql+psycopg://...`) and `SECRET_KEY` in Vercel Project Environment Variables.
+2. `vercel.json` configures two services:
+   - `frontend` (`root: "frontend"`, `framework: "vite"`) — public on `/(.*)`
+   - `backend` (`root: "backend"`, `framework: "fastapi"`, `entrypoint: "main:app"`) — public on `/api/(.*)`, `/health`, `/docs`, and `/openapi.json`
+3. By default on Vercel, `backend/app/core/config.py` uses `/tmp/foms_demo.db` with auto-seeded synthetic demo data. For persistent cloud storage across cold starts, set `DATABASE_URL` (e.g., Neon/Supabase `postgresql+psycopg://...`) and `SECRET_KEY` in Vercel Project Environment Variables.
+4. For local multi-service testing with Vercel CLI, run `vercel dev`.
 
 ---
 

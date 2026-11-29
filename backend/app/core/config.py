@@ -1,8 +1,11 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_IS_VERCEL = "VERCEL" in os.environ
 
 
 class Settings(BaseSettings):
@@ -15,10 +18,12 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "Freight Operations Management System (Demo Prototype)"
-    ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    ENVIRONMENT: str = "demo" if _IS_VERCEL else "development"
+    DEBUG: bool = not _IS_VERCEL
 
-    DATABASE_URL: str = "sqlite:///./foms_demo.db"
+    DATABASE_URL: str = (
+        "sqlite:////tmp/foms_demo.db" if _IS_VERCEL else "sqlite:///./foms_demo.db"
+    )
 
     SECRET_KEY: str = "dev-only-insecure-secret-change-in-production-64chars-minimum"
     JWT_ALGORITHM: str = "HS256"
@@ -26,7 +31,7 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
 
-    UPLOAD_DIR: str = "./uploads"
+    UPLOAD_DIR: str = "/tmp/foms_uploads" if _IS_VERCEL else "./uploads"
     MAX_UPLOAD_MB: int = 5
     AUTO_SEED_DEMO_DATA: bool = True
     INTEGRATION_MODE: str = "mock_demo"
