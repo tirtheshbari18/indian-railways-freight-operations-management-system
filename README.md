@@ -25,6 +25,21 @@ A comprehensive full-stack **Freight & Dedicated Freight Corridor Operations Man
 
 ---
 
+## Demo Login Credentials (RBAC Roles)
+
+> **Note:** These are **synthetic prototype accounts** seeded automatically when `AUTO_SEED_DEMO_DATA=true` and `ENVIRONMENT` is not `production`.
+
+| Role | Username (Login ID) | Password | Access & Data Privacy Scope |
+| :--- | :--- | :--- | :--- |
+| **ADMIN** | `admin_demo` | `DemoAdmin!2026` | Full administrative access, user/role management, unmasked commercial data & audit logs |
+| **OPERATIONS_CONTROLLER** | `ctrl_demo` | `DemoCtrl!2026` | Freight bookings, rake allotments, DFC train builder & dispatcher (commercial PII masked) |
+| **YARD_MASTER** | `yard_demo` | `DemoYard!2026` | Terminal wagons, rake formation, TXR sick-line markings & loading/unloading events |
+| **COMMERCIAL_CLERK** | `comm_demo` | `DemoComm!2026` | Full booking, freight tariff, party GSTIN/contact access, documents & CSV/PDF reports |
+| **AUDITOR** | `audit_demo` | `DemoAudit!2026` | Read-only inspection of operations, unmasked commercial data, analytics & audit logs |
+| **CUSTOMER_VIEWER** | `cust_demo` | `DemoCust!2026` | External party view: strictly scoped to consignments for `PTY-DEMO-01` (Demo Steelworks) |
+
+---
+
 ## Database Migrations & Architecture
 - `alembic/versions/0001_initial_schema.py`: Core users, terminals, parties, commodities, wagons, rakes, consignments, events, documents, audit logs.
 - `alembic/versions/0002_dfc_loco_wagon_upgrade.py`: `locomotive_classes`, `locomotives`, `locomotive_maintenance_logs`, `wagon_types`, `dfc_corridors`, `dfc_stations`, `track_sections`, `freight_trains`, `train_formation_items`, `train_movements`, and additive `wagons` columns.
